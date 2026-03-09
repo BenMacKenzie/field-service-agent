@@ -1,0 +1,340 @@
+{
+  "datasets": [
+    {
+      "name": "traces_raw",
+      "displayName": "Traces Raw",
+      "queryLines": [
+        "SELECT *, cast(get_json_object(trace_metadata['mlflow.trace.tokenUsage'], '$.input_tokens') as int) as input_tokens, cast(get_json_object(trace_metadata['mlflow.trace.tokenUsage'], '$.output_tokens') as int) as output_tokens, cast(get_json_object(trace_metadata['mlflow.trace.tokenUsage'], '$.total_tokens') as int) as total_tokens, left(request_preview, 60) as query_text FROM serverless_stable_1dpktm_catalog.field_service_agent.traces_3 WHERE state = 'OK'"
+      ]
+    },
+    {
+      "name": "assessments_exploded",
+      "displayName": "Assessments Exploded",
+      "queryLines": [
+        "SELECT left(t.request_preview, 60) as query_text, t.request_time, a.name as assessment_name, a.source.source_type as source_type, replace(a.feedback.value, '\"', '') as verdict, a.rationale, cast(case when a.name = 'confidence_metric' then a.feedback.value else null end as double) as confidence FROM serverless_stable_1dpktm_catalog.field_service_agent.traces_3 t LATERAL VIEW explode(assessments) AS a WHERE a.feedback.error IS NULL AND state = 'OK' AND  a.source.source_type = \"LLM_JUDGE\""
+      ]
+    },
+    {
+      "name": "8a164657",
+      "displayName": "Average Duration",
+      "queryLines": [
+        "SELECT AVG(execution_duration_ms) AS avg_execution_duration_ms\n",
+        "FROM serverless_stable_1dpktm_catalog.field_service_agent.traces_3 WHERE state = 'OK'"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "d0000001",
+      "displayName": "Field Service Agent - Trace Analytics",
+      "layout": [
+        {
+          "widget": {
+            "name": "c0000001",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "traces_raw",
+                  "fields": [
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(*)",
+                  "displayName": "Total Queries"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Queries"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c0000002",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "traces_raw",
+                  "fields": [
+                    {
+                      "name": "sum(total_tokens)",
+                      "expression": "SUM(`total_tokens`)"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_tokens)",
+                  "displayName": "Total Tokens"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Tokens"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c0000003",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8a164657",
+                  "fields": [
+                    {
+                      "name": "sum(avg_execution_duration_ms)",
+                      "expression": "SUM(`avg_execution_duration_ms`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Avg Duration (sec)"
+              },
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(avg_execution_duration_ms)"
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "b0000001",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "traces_raw",
+                  "fields": [
+                    {
+                      "name": "daily(request_time)",
+                      "expression": "DATE_TRUNC(\"DAY\", `request_time`)"
+                    },
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "Queries Over Time"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(request_time)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "count(*)",
+                  "displayName": "Queries",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "b0000003",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "assessments_exploded",
+                  "fields": [
+                    {
+                      "name": "verdict",
+                      "expression": "`verdict`"
+                    },
+                    {
+                      "name": "assessment_name",
+                      "expression": "`assessment_name`"
+                    },
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "LLM Judge Results by Assessment"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "assessment_name",
+                  "axis": {
+                    "labelAngle": 45
+                  },
+                  "displayName": "Assessment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "count(*)",
+                  "displayName": "Count",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "verdict",
+                  "displayName": "Verdict",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "yes",
+                        "color": "#00A972"
+                      },
+                      {
+                        "value": "no",
+                        "color": "#FF3621"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 11,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "b2deb535",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "traces_raw",
+                  "fields": [
+                    {
+                      "name": "query_text",
+                      "expression": "`query_text`"
+                    },
+                    {
+                      "name": "request_time",
+                      "expression": "`request_time`"
+                    },
+                    {
+                      "name": "assessments",
+                      "expression": "`assessments`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "query_text"
+                  },
+                  {
+                    "fieldName": "request_time"
+                  },
+                  {
+                    "fieldName": "assessments"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}
